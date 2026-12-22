@@ -27,7 +27,7 @@ export default function BankrollPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-semibold">Bankroll desk</h1>
+      <h1 className="text-3xl font-semibold">Betting History</h1>
       <p className="muted text-sm">Default staking is conservative. Do not increase stakes to recover losses.</p>
       <div className="grid gap-3 md:grid-cols-4">
         <div className="panel p-4"><div className="muted text-xs">Current</div><div className="text-2xl">{fmtNum(data.bankroll.current, 2)}</div></div>

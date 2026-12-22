@@ -47,6 +47,9 @@ describe("event intelligence", () => {
     expect(home?.modelProb).toBeGreaterThan(0.5);
     expect(home?.impliedProb).toBeCloseTo(200 / 300, 5);
     expect(home?.noVigProb).not.toBeNull();
+    expect(home?.grade).toBeTruthy();
+    expect(home?.gradeScore).toBeGreaterThanOrEqual(0);
+    expect(home?.supportingAnalysis).toBeTruthy();
     const total = rows.find((r) => r.market === "total");
     if (total) expect(total.modelProb).toBeNull();
   });

@@ -8,7 +8,11 @@ export type SportId =
   | "tennis"
   | "ncaaf"
   | "ncaab"
-  | "wnba";
+  | "wnba"
+  | "boxing"
+  | "golf"
+  | "nascar"
+  | "f1";
 
 export type Freshness = "fresh" | "aging" | "stale" | "unavailable";
 export type GameStatus = "scheduled" | "live" | "final" | "postponed" | "unknown";
@@ -120,6 +124,10 @@ export interface Opportunity {
   invalidateIf: string[];
   freshness: Freshness;
   verifiedAt: string | null;
+  gradeScore: number;
+  grade: string;
+  sources: string;
+  supportingAnalysis: string;
 }
 
 export interface ProviderStatus {

@@ -18,7 +18,7 @@ export async function answerResearch(question: string) {
     return { answer: `${article.title}. ${article.body.join(" ")}`, evidence, unavailable: false };
   }
 
-  const sportHit = ["nfl", "nba", "mlb", "nhl", "soccer", "ufc", "tennis", "ncaaf", "ncaab", "wnba"].find((s) => lower.includes(s));
+  const sportHit = ["nfl", "nba", "mlb", "nhl", "soccer", "ufc", "tennis", "ncaaf", "ncaab", "wnba", "boxing", "golf", "nascar", "f1"].find((s) => lower.includes(s));
   const events = sportHit ? intel.events.filter((e) => e.sport === sportHit) : intel.events;
   evidence.push({
     kind: "verified",

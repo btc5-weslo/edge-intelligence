@@ -19,7 +19,7 @@ export default function LedgerPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-semibold">Prediction ledger and performance</h1>
+      <h1 className="text-3xl font-semibold">Performance Tracker</h1>
       <p className="muted text-sm">Historical recommendations are append-only. Original odds are never rewritten. Early rows can reflect a prior model version and are not deleted.</p>
       <div className="grid gap-3 md:grid-cols-4">
         <div className="panel p-4"><div className="muted text-xs">Settled sample</div><div className="text-2xl">{data.performance.sample}</div></div>

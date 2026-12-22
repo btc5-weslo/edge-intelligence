@@ -1,5 +1,5 @@
 import { fetchJson, freshnessFor } from "./http";
-import { LEAGUES, SOCCER_COMPETITIONS, leagueById } from "./sports";
+import { LEAGUES, SOCCER_COMPETITIONS, TENNIS_TOURS, leagueById } from "./sports";
 import { GameStatus, InjuryItem, MarketPrice, Provenance, ProviderStatus, SportEvent, SportId, WeatherReport } from "./types";
 import { lookupVenue } from "./venues";
 import { getSetting } from "./db";
@@ -135,50 +135,109 @@ function competitor(raw: Record<string, unknown>, fallbackHome: boolean) {
   };
 }
 
-export async function fetchEspnScoreboard(sport: SportId, date?: string, soccerLeague?: string): Promise<SportEvent[]> {
+function dayKey(value: string | undefined): string {
+  return (value || "").slice(0, 10);
+}
+
+function overlapsDay(start: string | undefined, end: string | undefined, day: string): boolean {
+  const from = dayKey(start);
+  const to = dayKey(end) || from;
+  return Boolean(from) && from <= day && day <= to;
+}
+
+function mapEspnCompetition(
+  sport: SportId,
+  def: NonNullable<ReturnType<typeof leagueById>>,
+  event: Record<string, unknown>,
+  competition: Record<string, unknown>,
+  url: string,
+  leagueName: string,
+  matchId?: string,
+): SportEvent {
+  const competitors = ((competition.competitors as Record<string, unknown>[]) || []).map((c, i) => competitor(c, i === 0));
+  const field = Boolean(def.fieldEvent) && competitors.length > 2;
+  const leader = competitors[0];
+  const home = field ? leader : competitors.find((c) => c.homeAway === "home") || competitors[0];
+  const away = field
+    ? { id: "field", name: "Field", abbr: "FLD", score: null, record: null, winner: null, homeAway: "away" }
+    : competitors.find((c) => c.homeAway === "away") || competitors[1] || competitors[0];
+  const venue = ((competition.venue || event.venue) as { fullName?: string; address?: { city?: string; state?: string } }) || {};
+  const coords = lookupVenue(venue.fullName || null);
+  const statusType = (((competition.status || event.status) as { type?: { name?: string; state?: string; detail?: string } }) || {}).type;
+  const homeName = home?.name || "Home";
+  const awayName = away?.name || "Away";
+  return {
+    id: `${sport}:${matchId || event.id}`,
+    providerEventId: String(matchId || event.id),
+    sport,
+    league: leagueName,
+    name: field
+      ? String(event.name || event.shortName || leagueName)
+      : sport === "tennis"
+        ? String(`${awayName} vs ${homeName}`)
+        : String(event.name || event.shortName || `${awayName} at ${homeName}`),
+    startTime: String(competition.date || event.date || ""),
+    status: mapStatus(statusType?.name, statusType?.state),
+    statusDetail: String(statusType?.detail || statusType?.name || ""),
+    home: home || { id: "", name: "Home", abbr: "", score: null, record: null, winner: null },
+    away: away || { id: "", name: "Away", abbr: "", score: null, record: null, winner: null },
+    venue: venue.fullName || null,
+    venueCity: venue.address?.city || null,
+    venueState: venue.address?.state || null,
+    venueLat: coords?.lat ?? null,
+    venueLon: coords?.lon ?? null,
+    indoor: coords?.indoor ?? def.indoorDefault,
+    markets: espnOdds(competition),
+    provenance: provenance("ESPN", url, "score", 0.86),
+  };
+}
+
+export async function fetchEspnScoreboard(sport: SportId, date?: string, leagueOverride?: string, leagueName?: string): Promise<SportEvent[]> {
   const def = leagueById(sport);
   if (!def) return [];
-  const league = soccerLeague || def.espnLeague;
+  if (sport === "boxing") {
+    throw new Error("UNVERIFIED: ESPN public boxing scoreboard is not available");
+  }
+  const league = leagueOverride || def.espnLeague;
+  const label = leagueName || (leagueOverride ? SOCCER_COMPETITIONS.find((s) => s.league === leagueOverride)?.name || leagueOverride : def.name);
   const params = new URLSearchParams();
   if (date) params.set("dates", date.replaceAll("-", ""));
   if (sport === "ncaab") params.set("groups", "50");
-  const url = `${ESPN}/${def.espnSport}/${league}/scoreboard${params.toString() ? `?${params}` : ""}`;
-  const { data } = await fetchJson<{ events?: Record<string, unknown>[] }>(url, { ttlMs: 40_000 });
-  const events = data.events || [];
-  return events.map((event) => {
-    const competition = ((event.competitions as Record<string, unknown>[]) || [])[0] || {};
-    const competitors = ((competition.competitors as Record<string, unknown>[]) || []).map((c, i) => competitor(c, i === 0));
-    const home = competitors.find((c) => c.homeAway === "home") || competitors[0];
-    const away = competitors.find((c) => c.homeAway === "away") || competitors[1] || competitors[0];
-    const venue = (competition.venue as { fullName?: string; address?: { city?: string; state?: string } }) || {};
-    const coords = lookupVenue(venue.fullName || null);
-    const statusType = ((event.status as { type?: { name?: string; state?: string; detail?: string } }) || {}).type;
-    return {
-      id: `${sport}:${event.id}`,
-      providerEventId: String(event.id),
-      sport,
-      league: soccerLeague ? SOCCER_COMPETITIONS.find((s) => s.league === soccerLeague)?.name || league : def.name,
-      name: String(event.name || event.shortName || `${away?.name} at ${home?.name}`),
-      startTime: String(event.date || competition.date || ""),
-      status: mapStatus(statusType?.name, statusType?.state),
-      statusDetail: String(statusType?.detail || statusType?.name || ""),
-      home: home || { id: "", name: "Home", abbr: "", score: null, record: null, winner: null },
-      away: away || { id: "", name: "Away", abbr: "", score: null, record: null, winner: null },
-      venue: venue.fullName || null,
-      venueCity: venue.address?.city || null,
-      venueState: venue.address?.state || null,
-      venueLat: coords?.lat ?? null,
-      venueLon: coords?.lon ?? null,
-      indoor: coords?.indoor ?? def.indoorDefault,
-      markets: espnOdds(competition),
-      provenance: provenance("ESPN", url, "score", 0.86),
-    } satisfies SportEvent;
-  });
+  let url = `${ESPN}/${def.espnSport}/${league}/scoreboard${params.toString() ? `?${params}` : ""}`;
+  let { data } = await fetchJson<{ events?: Record<string, unknown>[] }>(url, { ttlMs: 40_000 });
+  let usedFallback = false;
+  if (date && !(data.events || []).length && (def.fieldEvent || sport === "tennis")) {
+    url = `${ESPN}/${def.espnSport}/${league}/scoreboard`;
+    data = (await fetchJson<{ events?: Record<string, unknown>[] }>(url, { ttlMs: 40_000 })).data;
+    usedFallback = true;
+  }
+  const rows: SportEvent[] = [];
+  for (const event of data.events || []) {
+    const groupings = (event.groupings as { competitions?: Record<string, unknown>[] }[]) || [];
+    const competitions = ((event.competitions as Record<string, unknown>[]) || []).length
+      ? ((event.competitions as Record<string, unknown>[]) || [])
+      : groupings.flatMap((g) => g.competitions || []);
+    if (!competitions.length) continue;
+    if (sport === "tennis" || groupings.length) {
+      for (const competition of competitions) {
+        const mapped = mapEspnCompetition(sport, def, event, competition, url, label, String(competition.id || event.id));
+        if (!date || !usedFallback || dayKey(mapped.startTime) === date) rows.push(mapped);
+      }
+      continue;
+    }
+    const competition = competitions[0];
+    const mapped = mapEspnCompetition(sport, def, event, competition, url, label);
+    if (usedFallback && date && !overlapsDay(String(event.date || mapped.startTime), String(event.endDate || event.date || ""), date) && mapped.status !== "live") {
+      continue;
+    }
+    rows.push(mapped);
+  }
+  return rows;
 }
 
 export async function fetchEspnInjuries(sport: SportId): Promise<InjuryItem[]> {
   const def = leagueById(sport);
-  if (!def || sport === "soccer" || sport === "tennis" || sport === "ufc") return [];
+  if (!def || ["soccer", "tennis", "ufc", "boxing", "golf", "nascar", "f1"].includes(sport)) return [];
   const url = `${ESPN}/${def.espnSport}/${def.espnLeague}/injuries`;
   try {
     const { data } = await fetchJson<{ injuries?: { displayName?: string; injuries?: Record<string, unknown>[] }[] }>(url, {
@@ -492,7 +551,12 @@ export async function loadSlate(date?: string): Promise<{ events: SportEvent[]; 
         try {
           if (league.id === "soccer") {
             for (const comp of SOCCER_COMPETITIONS) {
-              const rows = await fetchEspnScoreboard("soccer", day, comp.league);
+              const rows = await fetchEspnScoreboard("soccer", day, comp.league, comp.name);
+              events.push(...rows);
+            }
+          } else if (league.id === "tennis") {
+            for (const tour of TENNIS_TOURS) {
+              const rows = await fetchEspnScoreboard("tennis", day, tour.league, tour.name);
               events.push(...rows);
             }
           } else {

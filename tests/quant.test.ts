@@ -58,13 +58,15 @@ describe("parlays", () => {
     expect(parlayDecimal([-110, -110])).toBeCloseTo(americanToDecimal(-110) ** 2, 8);
   });
 
-  it("rejects correlated same-game legs instead of assuming independence", () => {
+  it("haircuts correlated same-game legs instead of assuming independence", () => {
     const result = analyzeParlay([
       { id: "1", eventId: "g1", label: "A ML", american: -120, probability: 0.55, verified: true, stale: false, marketOpen: true },
       { id: "2", eventId: "g1", label: "A -3", american: -110, probability: 0.52, verified: true, stale: false, marketOpen: true },
     ]);
-    expect(result.rejected).toBe(true);
-    expect(result.jointProbability).toBeNull();
+    expect(result.rejected).toBe(false);
+    expect(result.correlation.level).toBe("material");
+    expect(result.jointProbability).toBeLessThan(0.55 * 0.52);
+    expect(result.independentJoint).toBeCloseTo(0.55 * 0.52, 8);
   });
 
   it("computes independent joint probability for cross-game legs", () => {

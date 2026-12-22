@@ -16,6 +16,9 @@ import {
 } from "./models";
 import { InjuryItem, Opportunity, Qualification, SportEvent } from "./types";
 import { loadSlate } from "./providers";
+import { analyticalScore, letterGrade } from "./grading";
+
+const RESTRICTED_SPORTS = ["ncaab", "ncaaf", "soccer", "ufc", "tennis", "boxing", "golf", "nascar", "f1"];
 
 function qualify(opts: {
   evPct: number | null;
@@ -32,7 +35,7 @@ function qualify(opts: {
 }): Qualification {
   if (!opts.hasPrice || opts.evPct == null || opts.edge == null) return "no_bet";
   if (opts.freshness === "stale" || opts.quality < 0.55 || opts.games < 8) return "no_bet";
-  if (opts.sport === "ncaab" || opts.sport === "ncaaf" || opts.sport === "soccer" || opts.sport === "ufc" || opts.sport === "tennis") {
+  if (RESTRICTED_SPORTS.includes(opts.sport)) {
     return "no_bet";
   }
   if (opts.market === "total" || opts.market === "spread") return "no_bet";
@@ -68,7 +71,7 @@ export function analyzeEvent(event: SportEvent, injuries: InjuryItem[]): Opportu
   const sample = Math.min(homeGames || 0, awayGames || 0);
   const homeInj = injuries.filter((i) => i.team === event.home.name && /out|injured reserve|doubtful/i.test(i.status)).length;
   const awayInj = injuries.filter((i) => i.team === event.away.name && /out|injured reserve|doubtful/i.test(i.status)).length;
-  const restricted = ["ncaab", "ncaaf", "soccer", "ufc", "tennis"].includes(event.sport);
+  const restricted = RESTRICTED_SPORTS.includes(event.sport);
   const qualityBase =
     event.provenance.quality *
     (sample >= 12 ? 1 : sample >= 8 ? 0.8 : 0.4) *
@@ -191,7 +194,7 @@ export function analyzeEvent(event: SportEvent, injuries: InjuryItem[]): Opportu
     );
   }
 
-  if (["ufc", "tennis"].includes(event.sport) && sample < 5) {
+  if (["ufc", "tennis", "boxing", "golf", "nascar", "f1"].includes(event.sport) && sample < 5) {
     for (const opp of opportunities) {
       opp.qualification = "no_bet";
       opp.reasons.push("Restricted model: insufficient verified fighter/player sample for a qualified wager.");
@@ -221,7 +224,7 @@ function buildOpp(input: {
     const fair = noVigTwoWay(american, input.oppPrice.american);
     noVig = fair.a;
   }
-  const restrictedMarket = input.market !== "moneyline" || ["ncaab", "ncaaf", "soccer", "ufc", "tennis"].includes(input.event.sport);
+  const restrictedMarket = input.market !== "moneyline" || RESTRICTED_SPORTS.includes(input.event.sport);
   const publishedModel = restrictedMarket ? null : input.modelProb;
   const divergent = publishedModel != null && noVig != null && Math.abs(publishedModel - noVig) > 0.08;
   const rawEv = american != null && publishedModel != null && !divergent ? expectedValue(publishedModel, american) : null;
@@ -242,13 +245,16 @@ function buildOpp(input: {
     sport: input.event.sport,
     market: input.market,
   });
+  const awaySide = input.selection === input.event.away.name || input.selection.startsWith(`${input.event.away.name} `);
   const reasons = [
     publishedModel == null
       ? "Independent probability is withheld for this market or sport until stronger verified inputs exist."
       : `Independent model probability ${(publishedModel * 100).toFixed(1)}% versus ${
           noVig != null ? `no-vig market ${(noVig * 100).toFixed(1)}%` : "no paired market price"
         }.`,
-    input.votes.map((v) => `${v.name}: ${(v.probability * 100).toFixed(1)}%`).join(" · ") || "No independent votes.",
+    publishedModel == null
+      ? "Sub-model votes stay hidden while the independent probability is withheld."
+      : input.votes.map((v) => `${v.name}: ${(((awaySide ? 1 - v.probability : v.probability) * 100).toFixed(1))}% for ${input.selection}`).join(" · ") || "No independent votes.",
   ];
   if (qualification === "no_bet") {
     reasons.push("NO BET: no demonstrated edge, missing price, restricted market, implausible model-market gap, or insufficient data.");
@@ -259,9 +265,19 @@ function buildOpp(input: {
   if (input.market !== "moneyline") {
     reasons.push("Spread and total markets stay unqualified until scoring, pace, or efficiency feeds are verified.");
   }
-  if (["ncaab", "ncaaf", "soccer", "ufc", "tennis"].includes(input.event.sport)) {
+  if (RESTRICTED_SPORTS.includes(input.event.sport)) {
     reasons.push("This sport module is restricted: season record alone is not treated as a demonstrated betting edge.");
   }
+  const gradeScore = analyticalScore({
+    qualification,
+    dataQuality: input.quality,
+    disagreement: input.disagreement,
+    modelProb: publishedModel,
+    evPct: ev?.evPct ?? null,
+    verified: Boolean(input.price),
+    sampleGames: input.sample,
+    injuryFlags: input.extraRisks.length,
+  });
   const risks = [
     "Model probabilities are estimates, not verified facts.",
     input.disagreement > 0.08 ? "Independent models disagree; confidence is reduced." : "Model disagreement is currently limited.",
@@ -299,6 +315,10 @@ function buildOpp(input: {
     ],
     freshness,
     verifiedAt: input.price ? input.event.provenance.lastVerifiedAt : null,
+    gradeScore,
+    grade: letterGrade(gradeScore),
+    sources: `${input.event.provenance.provider}${input.price?.sportsbook ? ` · ${input.price.sportsbook}` : " · price UNVERIFIED"}`,
+    supportingAnalysis: reasons.join(" "),
   };
 }
 
@@ -327,10 +347,16 @@ export async function buildIntelligence(date?: string) {
   return { ...slate, opportunities, ranked, briefing };
 }
 
-function rankScore(o: Opportunity): number {
-  if (o.qualification === "no_bet") return -100 + (o.evPct ?? -50);
-  const q = { premium: 5, strong: 4, moderate: 3, watchlist: 2, no_bet: 0 }[o.qualification];
-  return q * 10 + (o.evPct ?? 0) + (o.edge ?? 0) * 20 - (o.disagreement ?? 0) * 15 + o.dataQuality;
+export function rankScore(o: Opportunity): number {
+  if (o.qualification === "no_bet") return -100 + (o.gradeScore ?? 0) / 10;
+  return (
+    (o.modelProb ?? 0) * 25 +
+    Math.max(0, o.evPct ?? 0) * 1.5 +
+    o.dataQuality * 20 +
+    (1 - (o.disagreement ?? 0.2)) * 15 +
+    (o.american != null ? 8 : 0) +
+    o.gradeScore
+  );
 }
 
 function buildBriefing(events: SportEvent[], injuries: InjuryItem[], ranked: Opportunity[], errors: string[]) {

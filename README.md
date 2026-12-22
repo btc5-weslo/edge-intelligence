@@ -16,7 +16,8 @@ Open http://localhost:3000
 
 ## Live data (no key)
 
-- ESPN public scoreboards, teams, and injury feeds
+- ESPN public scoreboards for NFL, NBA, MLB, NHL, NCAAF, NCAAB, WNBA, soccer, UFC/MMA, tennis, golf, NASCAR, and Formula 1
+- Boxing stays UNVERIFIED when the public ESPN boxing feed is unavailable
 - Official MLB Stats API
 - Official NHL API
 - Open-Meteo venue weather, with National Weather Service fallback for US venues

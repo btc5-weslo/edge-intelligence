@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { americanToDecimal, americanToFractional, decimalToAmerican, expectedValue, impliedProbability, noVigTwoWay, payout } from "@/lib/odds";
-import { analyzeParlay, optimizeParlays, ParlayLeg } from "@/lib/parlay";
+import { analyzeParlay, generateEliteParlays, optimizeParlays, ParlayFilters, ParlayLeg } from "@/lib/parlay";
 import { fractionalKelly, riskOfRuin, varianceSimulation } from "@/lib/bankroll";
 import { twoWayArb } from "@/lib/arb";
 import { buildIntelligence } from "@/lib/intelligence";
@@ -48,6 +48,11 @@ export async function POST(req: NextRequest) {
           verified: o.verifiedAt != null,
           stale: o.freshness === "stale",
           marketOpen: true,
+          sport: o.sport,
+          market: o.market,
+          sportsbook: o.sportsbook,
+          gradeScore: o.gradeScore,
+          grade: o.grade,
         }));
       return NextResponse.json(
         optimizeParlays(candidates, {
@@ -56,6 +61,28 @@ export async function POST(req: NextRequest) {
           objective: (body.objective as "probability" | "ev" | "balanced") || "balanced",
         }),
       );
+    }
+    if (action === "elite") {
+      const intel = await buildIntelligence();
+      const filters = (body.filters as ParlayFilters) || {};
+      const candidates: ParlayLeg[] = intel.ranked
+        .filter((o) => o.american != null && o.modelProb != null && ["premium", "strong", "moderate"].includes(o.qualification))
+        .map((o) => ({
+          id: o.id,
+          eventId: o.eventId,
+          label: `${o.selection} (${o.eventName})`,
+          american: o.american,
+          probability: o.modelProb,
+          verified: o.verifiedAt != null,
+          stale: o.freshness === "stale",
+          marketOpen: true,
+          sport: o.sport,
+          market: o.market,
+          sportsbook: o.sportsbook,
+          gradeScore: o.gradeScore,
+          grade: o.grade,
+        }));
+      return NextResponse.json(generateEliteParlays(candidates, filters));
     }
     if (action === "arb") {
       return NextResponse.json(twoWayArb(Number(body.a), Number(body.b), Number(body.stake || 100)));

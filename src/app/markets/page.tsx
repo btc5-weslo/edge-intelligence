@@ -19,7 +19,7 @@ export default function MarketsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-semibold">Market intelligence</h1>
+      <h1 className="text-3xl font-semibold">Live Odds</h1>
       <p className="muted text-sm">Line shopping uses currently verified prices. Sharp-action claims are not made without an attributable source.</p>
       <div className="panel p-4">
         <h2 className="mb-3 font-semibold">Line shopping</h2>

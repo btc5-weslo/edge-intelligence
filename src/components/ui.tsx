@@ -25,6 +25,11 @@ export function QualBadge({ value }: { value: string }) {
   return <span className={`badge ${color}`}>{value.replace("_", " ")}</span>;
 }
 
+export function GradeBadge({ grade, score }: { grade?: string; score?: number }) {
+  const color = (score ?? 0) >= 80 ? "text-[#3dff9a] border-[#1f8f5a]" : (score ?? 0) >= 60 ? "text-[#f5c451] border-[#7a6230]" : "text-[#93a0b5]";
+  return <span className={`badge ${color}`}>{grade || "F"}{score != null ? ` ${Math.round(score)}` : ""}</span>;
+}
+
 export function FreshBadge({ value }: { value: string }) {
   const color = value === "fresh" ? "text-[#3dff9a]" : value === "aging" ? "text-[#f5c451]" : "text-[#ff6b7a]";
   return <span className={`badge ${color}`}>{value}</span>;

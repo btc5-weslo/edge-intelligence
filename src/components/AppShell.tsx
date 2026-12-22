@@ -4,20 +4,53 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-const NAV = [
-  ["/", "Command"],
-  ["/picks", "Picks"],
-  ["/sports", "Sports"],
-  ["/parlay", "Parlay Lab"],
-  ["/markets", "Markets"],
-  ["/tools", "Tools"],
-  ["/bankroll", "Bankroll"],
-  ["/ledger", "Ledger"],
+const PRIMARY = [
+  ["/", "Dashboard"],
+  ["/games", "Today's Games"],
+  ["/picks", "Elite Picks"],
+  ["/parlay", "Parlay Builder"],
+  ["/props", "Player Props"],
+  ["/season-predictions", "Season Predictions"],
+  ["/markets", "Live Odds"],
+  ["/sports", "Statistical Analysis"],
+  ["/ledger", "Performance Tracker"],
+  ["/bankroll", "Betting History"],
+] as const;
+
+const SECONDARY = [
+  ["/tools", "Tools / Calculators"],
   ["/playbook", "Playbook"],
   ["/research", "Research"],
   ["/alerts", "Alerts"],
   ["/settings", "Settings"],
-];
+] as const;
+
+function NavLinks({
+  items,
+  path,
+  onClick,
+  compact,
+}: {
+  items: readonly (readonly [string, string])[];
+  path: string;
+  onClick?: () => void;
+  compact?: boolean;
+}) {
+  return (
+    <>
+      {items.map(([href, label]) => (
+        <Link
+          key={href}
+          href={href}
+          onClick={onClick}
+          className={`rounded-lg px-2.5 py-1.5 ${compact ? "text-xs" : "text-sm"} ${path === href ? "bg-[#1a2430] text-[#3dff9a]" : "text-[#c5d0e0] hover:bg-[#121821]"}`}
+        >
+          {label}
+        </Link>
+      ))}
+    </>
+  );
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -33,25 +66,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button className="ghost md:hidden" onClick={() => setOpen((v) => !v)}>
             Menu
           </button>
-          <nav className="hidden flex-wrap items-center gap-1 md:flex">
-            {NAV.map(([href, label]) => (
-              <Link
-                key={href}
-                href={href}
-                className={`rounded-lg px-2.5 py-1.5 text-xs ${path === href ? "bg-[#1a2430] text-[#3dff9a]" : "text-[#c5d0e0] hover:bg-[#121821]"}`}
-              >
-                {label}
-              </Link>
-            ))}
+          <nav className="hidden max-w-[980px] flex-wrap items-center justify-end gap-1 md:flex">
+            <NavLinks items={PRIMARY} path={path} compact />
           </nav>
         </div>
+        <div className="mx-auto hidden max-w-[1440px] items-center gap-1 px-4 pb-2 md:flex">
+          <span className="muted mr-2 text-[10px] tracking-[0.16em]">MORE</span>
+          <NavLinks items={SECONDARY} path={path} compact />
+        </div>
         {open && (
-          <nav className="grid grid-cols-2 gap-1 border-t border-[#243041] p-3 md:hidden">
-            {NAV.map(([href, label]) => (
-              <Link key={href} href={href} onClick={() => setOpen(false)} className="rounded-lg bg-[#10151c] px-3 py-2 text-sm">
-                {label}
-              </Link>
-            ))}
+          <nav className="space-y-3 border-t border-[#243041] p-3 md:hidden">
+            <div className="grid grid-cols-2 gap-1">
+              <NavLinks items={PRIMARY} path={path} onClick={() => setOpen(false)} />
+            </div>
+            <div className="muted text-[10px] tracking-[0.16em]">MORE</div>
+            <div className="grid grid-cols-2 gap-1">
+              <NavLinks items={SECONDARY} path={path} onClick={() => setOpen(false)} />
+            </div>
           </nav>
         )}
       </header>

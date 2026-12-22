@@ -56,7 +56,7 @@ export default function ToolsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl font-semibold">Odds tools and bet slip</h1>
+      <h1 className="text-3xl font-semibold">Tools / Calculators</h1>
       <div className="panel grid gap-3 p-4 md:grid-cols-5">
         <input value={american} onChange={(e) => setAmerican(e.target.value)} placeholder="American odds" />
         <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Opposite price" />

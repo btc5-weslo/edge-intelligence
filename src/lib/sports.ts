@@ -7,6 +7,7 @@ export interface LeagueDef {
   espnLeague: string;
   oddsKey?: string;
   indoorDefault: boolean;
+  fieldEvent?: boolean;
 }
 
 export const LEAGUES: LeagueDef[] = [
@@ -20,6 +21,10 @@ export const LEAGUES: LeagueDef[] = [
   { id: "ufc", name: "UFC / MMA", espnSport: "mma", espnLeague: "ufc", oddsKey: "mma_mixed_martial_arts", indoorDefault: true },
   { id: "tennis", name: "Tennis", espnSport: "tennis", espnLeague: "atp", oddsKey: "tennis_atp", indoorDefault: false },
   { id: "soccer", name: "Soccer", espnSport: "soccer", espnLeague: "eng.1", oddsKey: "soccer_epl", indoorDefault: false },
+  { id: "boxing", name: "Boxing", espnSport: "boxing", espnLeague: "boxing", oddsKey: "boxing_boxing", indoorDefault: true },
+  { id: "golf", name: "Golf", espnSport: "golf", espnLeague: "pga", oddsKey: "golf_pga", indoorDefault: false, fieldEvent: true },
+  { id: "nascar", name: "NASCAR", espnSport: "racing", espnLeague: "nascar-premier", oddsKey: "motorsport_nascar", indoorDefault: false, fieldEvent: true },
+  { id: "f1", name: "Formula 1", espnSport: "racing", espnLeague: "f1", indoorDefault: false, fieldEvent: true },
 ];
 
 export const SOCCER_COMPETITIONS = [
@@ -30,6 +35,11 @@ export const SOCCER_COMPETITIONS = [
   { league: "fra.1", name: "Ligue 1", oddsKey: "soccer_france_ligue_one" },
   { league: "usa.1", name: "MLS", oddsKey: "soccer_usa_mls" },
   { league: "uefa.champions", name: "Champions League", oddsKey: "soccer_uefa_champs_league" },
+];
+
+export const TENNIS_TOURS = [
+  { league: "atp", name: "ATP" },
+  { league: "wta", name: "WTA" },
 ];
 
 export const SPORT_FRAMEWORK: Record<
@@ -106,8 +116,38 @@ export const SPORT_FRAMEWORK: Record<
     model: "Same family as NBA with WNBA sample-size caution.",
     caution: "Offseason dates return empty slates.",
   },
+  boxing: {
+    title: "Boxing intelligence",
+    stats: ["Verified card listing when a public feed responds"],
+    markets: ["Fight winner"],
+    model: "Restricted. No pick is issued without a verified bout and price.",
+    caution: "If the public boxing feed is unavailable, the module stays UNVERIFIED.",
+  },
+  golf: {
+    title: "Golf intelligence",
+    stats: ["Tournament field", "Leaderboard order", "Event status"],
+    markets: ["Outright / field"],
+    model: "Field events are listed from ESPN. Outright prices stay UNVERIFIED without a futures feed.",
+    caution: "Stroke averages are not invented.",
+  },
+  nascar: {
+    title: "NASCAR intelligence",
+    stats: ["Race listing", "Finishing order when posted"],
+    markets: ["Race winner"],
+    model: "Restricted until verified race and price data exist.",
+    caution: "Season points are context, not a wager by themselves.",
+  },
+  f1: {
+    title: "Formula 1 intelligence",
+    stats: ["Grand Prix listing", "Finishing order when posted"],
+    markets: ["Race winner"],
+    model: "Restricted until verified session and price data exist.",
+    caution: "Practice pace is not treated as a confirmed result.",
+  },
 };
 
 export function leagueById(id: string): LeagueDef | undefined {
   return LEAGUES.find((l) => l.id === id);
 }
+
+export const SPORT_IDS = LEAGUES.map((l) => l.id);

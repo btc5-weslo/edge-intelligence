@@ -62,7 +62,7 @@ export default function CommandCenter() {
     <div className="space-y-5">
       <section className="panel p-5">
         <div className="text-xs tracking-[0.2em] text-[#3dff9a]">DAILY INTELLIGENCE</div>
-        <h1 className="mt-2 text-3xl font-semibold">Command Center</h1>
+        <h1 className="mt-2 text-3xl font-semibold">Dashboard</h1>
         <p className="muted mt-2 max-w-3xl">{data.briefing.headline}</p>
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
           {[
@@ -84,7 +84,7 @@ export default function CommandCenter() {
         <div className="panel min-w-0 p-4 lg:col-span-2">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-lg font-semibold">Daily edge rankings</h2>
-            <Link href="/picks" className="text-sm text-[#3dff9a]">Open picks terminal</Link>
+            <Link href="/picks" className="text-sm text-[#3dff9a]">Open Elite Picks</Link>
           </div>
           {qualified.length === 0 ? (
             <p className="muted text-sm">NO BET. No selection currently clears qualification rules on verified prices and sample size.</p>
